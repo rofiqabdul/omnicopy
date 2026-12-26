@@ -22,7 +22,7 @@ const app = new Elysia({ "prefix": "/api/v1" })
   .get("/campaigns", () => {
     return { data: db.query('SELECT campaign_id AS campaignId, name, due_date AS dueDate, created_at AS createdAt FROM campaigns').all() }
   })
-  .get("/campaigns/:id", ({ params: {id}, status }) => {
+  .get("/campaigns/:id", ({ params: { id }, status }) => {
     const campaign = db.query('SELECT campaign_id AS campaignId, name, due_date AS dueDate, created_at AS createdAt FROM campaigns WHERE campaign_id = ?').get(id)
     if (!campaign) {
       return status(404)
@@ -43,6 +43,31 @@ const app = new Elysia({ "prefix": "/api/v1" })
       name: t.String(),
       dueDate: t.Optional(t.String({ format: 'date'} ))
     })
+  })
+  .put('/campaigns/:id', ({ params: { id }, body, status }) => {
+    const campaign = db.query(`
+      UPDATE campaigns
+      SET
+        name = ?,
+        due_date = ?
+      WHERE campaign_id = ?
+      RETURNING campaign_id AS campaignId, name, due_date AS dueDate, created_at AS createdAt
+    `).get(body.name, body.dueDate ?? null, id)
+    if (!campaign) return status(404)
+    return { data: campaign }
+  }, {
+    params: t.Object({ id: t.Number() }),
+    body: t.Object({
+      name: t.String(),
+      dueDate: t.Optional(t.String())
+    })
+  })
+  .delete('/campaigns/:id', ({ params: { id }, status }) => {
+    const { changes } = db.run('DELETE FROM campaigns WHERE campaign_id =?', [id])
+    if (!changes) return status(404)
+    return status(204)
+  }, {
+    params:t.Object({ id: t.Number() })
   })
   .get("/", () => "Hello Elysia")
   .listen(3000);
