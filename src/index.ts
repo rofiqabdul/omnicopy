@@ -19,6 +19,12 @@ if (!db.query('SELECT 1 FROM campaigns').get()) {
 
 const app = new Elysia({ "prefix": "/api/v1" })
   .use(openapi())
+  .onError(({ code, error, status }) => {
+    if (code === "NOT_FOUND") return status(404, { error: "Not Found" })
+    if (code === "VALIDATION") return status(422, { error: "Bad request data" })
+    console.error()
+    return status(500, {error: "Something went wrong, try again later"})
+  })
   .get("/campaigns", () => {
     return { data: db.query('SELECT campaign_id AS campaignId, name, due_date AS dueDate, created_at AS createdAt FROM campaigns').all() }
   })
